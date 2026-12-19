@@ -37,14 +37,18 @@ jobs:
               raise SystemExit("No ZIP file found in repository")
           PY
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
 
       - name: Build APK
-        run: gradle -p source/OnTask-Android :app:assembleDebug
+        run: gradle --no-daemon -p source/OnTask-Android :app:assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: OnTask-APK
           path: source/OnTask-Android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
