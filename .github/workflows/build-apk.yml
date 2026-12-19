@@ -21,8 +21,21 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Extract source
-        run: unzip OnTask-Android-Source.zip -d source
+      - name: Find and extract source
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import zipfile
+
+          for file in pathlib.Path('.').iterdir():
+              if file.is_file() and zipfile.is_zipfile(file):
+                  print("Found source:", file)
+                  with zipfile.ZipFile(file) as z:
+                      z.extractall("source")
+                  break
+          else:
+              raise SystemExit("No ZIP file found in repository")
+          PY
 
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
