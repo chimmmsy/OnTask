@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">OnTask</string>
+    <string name="service_name">OnTask app blocking</string>
+    <string name="service_description">Detects the foreground app package to display a focus screen over apps you chose, only during a timed session. Does not read screen text, messages, or passwords.</string>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:statusBarColor">#101211</item>
+        <item name="android:navigationBarColor">#101211</item>
+        <item name="android:windowBackground">#101211</item>
+        <item name="android:colorAccent">#C4FA60</item>
+    </style>
+</resources>
