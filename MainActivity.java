@@ -20,6 +20,8 @@ public final class MainActivity extends Activity {
     private final String[] modeKeys={"work","gym","custom"};
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Random random=new Random();
+    private static final int DISARM_QUESTIONS=10;
+    private final Set<String> usedQuestions=new HashSet<>();
     private SessionStore store;
     private String mode="work";
     private List<InstalledApps.App> apps=Collections.emptyList();
@@ -97,7 +99,7 @@ public final class MainActivity extends Activity {
         LinearLayout header=row();ImageView logo=new ImageView(this);logo.setImageResource(com.ontask.focus.R.drawable.ic_ontask);header.addView(logo,new LinearLayout.LayoutParams(dp(40),dp(40)));
         TextView brand=text("ontask.",29,WHITE,true);LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);bp.leftMargin=dp(10);header.addView(brand,bp);
         Button nav=button(settings?"Focus":"Settings",false);nav.setOnClickListener(v->{settings=!settings;loadMode();render();});header.addView(nav,new LinearLayout.LayoutParams(-2,dp(43)));add(page,header,0);
-        if(settings){add(page,text("Settings.",36,WHITE,true),26);LinearLayout p=panel();add(p,text("Device permissions",20,WHITE,true),0);add(p,text(enabled()?"App-blocking service enabled.":"App-blocking service not enabled.",15,enabled()?GREEN:MUTED,false),6);Button perm=button("Accessibility settings",false);perm.setOnClickListener(v->permission());add(p,perm,15);add(p,text("Disarm protection",20,WHITE,true),24);add(p,text("Five consecutive correct arithmetic answers and a 15-second cooldown. Android settings always remain available.",15,MUTED,false),6);add(p,text("Privacy",20,WHITE,true),24);add(p,text("Modes and selected package names stay on this phone. No account or internet access is required.",15,MUTED,false),6);add(page,p,18);setContentView(outer);outer.requestApplyInsets();return;}
+        if(settings){add(page,text("Settings.",36,WHITE,true),26);LinearLayout p=panel();add(p,text("Device permissions",20,WHITE,true),0);add(p,text(enabled()?"App-blocking service enabled.":"App-blocking service not enabled.",15,enabled()?GREEN:MUTED,false),6);Button perm=button("Accessibility settings",false);perm.setOnClickListener(v->permission());add(p,perm,15);add(p,text("Disarm protection",20,WHITE,true),24);add(p,text("10 consecutive correct addition or subtraction answers and a 15-second cooldown. Android settings always remain available.",15,MUTED,false),6);add(p,text("Privacy",20,WHITE,true),24);add(p,text("Modes and selected package names stay on this phone. No account or internet access is required.",15,MUTED,false),6);add(page,p,18);setContentView(outer);outer.requestApplyInsets();return;}
         add(page,text("Lock in.",38,WHITE,true),24);add(page,text("Discipline over distraction.",16,MUTED,false),2);
         status=text(enabled()?(active?"Focus in progress":"App blocking ready"):"Enable Android app blocking",15,enabled()?GREEN:MUTED,true);add(page,status,15);
         if(!enabled()){Button grant=button("Enable app blocking",true);grant.setOnClickListener(v->permission());add(page,grant,8);}
@@ -134,21 +136,28 @@ public final class MainActivity extends Activity {
     }
     private void hideKeyboard(){View v=getCurrentFocus();if(v!=null){InputMethodManager im=(InputMethodManager)getSystemService(INPUT_METHOD_SERVICE);if(im!=null)im.hideSoftInputFromWindow(v.getWindowToken(),0);v.clearFocus();}}
     private void showChallenge(){
-        if(!store.active()||challengeDialog!=null)return;correct=0;cooldown=0;
-        LinearLayout body=col();body.setPadding(dp(22),dp(12),dp(22),dp(12));challengeMessage=text("Solve five consecutive questions. A wrong answer restarts at question one.",15,MUTED,false);add(body,challengeMessage,0);questionProgress=text("",14,GREEN,true);add(body,questionProgress,16);question=text("",32,WHITE,true);question.setGravity(Gravity.CENTER);add(body,question,13);inputAnswer=field("","Your answer",true);add(body,inputAnswer,12);
+        if(!store.active()||challengeDialog!=null)return;correct=0;cooldown=0;usedQuestions.clear();
+        LinearLayout body=col();body.setPadding(dp(22),dp(12),dp(22),dp(12));challengeMessage=text("Solve 10 random easy addition or subtraction questions. A wrong answer restarts at question one.",15,MUTED,false);add(body,challengeMessage,0);questionProgress=text("",14,GREEN,true);add(body,questionProgress,16);question=text("",32,WHITE,true);question.setGravity(Gravity.CENTER);add(body,question,13);inputAnswer=field("","Your answer",true);add(body,inputAnswer,12);
         challengeDialog=new AlertDialog.Builder(this).setTitle("Disarm session").setView(body).setNegativeButton("Keep focusing",null).setPositiveButton("Submit answer",null).create();
         challengeDialog.setOnDismissListener(d->{challengeDialog=null;cooldown=0;});challengeDialog.show();challengeDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->submitAnswer());nextQuestion();
     }
     private void nextQuestion(){
-        int a=12+random.nextInt(38),b=3+random.nextInt(13),c=2+random.nextInt(8);
-        int type=random.nextInt(3);if(type==0){question.setText(a+" + "+b+" × "+c);answer=a+b*c;}else if(type==1){question.setText(a+" − "+b+" + "+c);answer=a-b+c;}else{question.setText("("+b+" + "+c+") × 3");answer=(b+c)*3;}
-        questionProgress.setText("Question "+(correct+1)+" of 5");inputAnswer.setText("");
+        String equation;
+        do {
+            boolean add=random.nextBoolean();
+            int a=1+random.nextInt(20), b=1+random.nextInt(10);
+            if(add){equation=a+" + "+b;answer=a+b;}
+            else{if(b>a){int swap=a;a=b;b=swap;}equation=a+" − "+b;answer=a-b;}
+        } while(!usedQuestions.add(equation));
+        question.setText(equation);
+        questionProgress.setText("Question "+(correct+1)+" of "+DISARM_QUESTIONS);
+        inputAnswer.setText("");
     }
     private void submitAnswer(){
         if(!store.active()){dismissChallenge();return;}if(cooldown>0){if(SystemClock.elapsedRealtime()>=cooldown){store.finish();dismissChallenge();loadMode();render();}return;}
         int v;try{v=Integer.parseInt(inputAnswer.getText().toString());}catch(NumberFormatException e){inputAnswer.setError("Enter an answer");return;}
-        if(v!=answer){correct=0;challengeMessage.setText("Incorrect. Back to question one.");nextQuestion();return;}
-        if(++correct<5){challengeMessage.setText("Correct. Keep going.");nextQuestion();return;}
+        if(v!=answer){correct=0;usedQuestions.clear();challengeMessage.setText("Incorrect. Back to question one.");nextQuestion();return;}
+        if(++correct<DISARM_QUESTIONS){challengeMessage.setText("Correct. Keep going.");nextQuestion();return;}
         cooldown=SystemClock.elapsedRealtime()+15000;questionProgress.setText("Challenge complete");challengeMessage.setText("Take 15 seconds to decide whether you need to end your session.");inputAnswer.setVisibility(View.GONE);hideKeyboard();updateChallengeWait();
     }
     private void updateChallengeWait(){if(cooldown<=0||challengeDialog==null)return;long left=Math.max(0,cooldown-SystemClock.elapsedRealtime());question.setText(left>0?((left+999)/1000)+"s":"Ready");Button b=challengeDialog.getButton(AlertDialog.BUTTON_POSITIVE);b.setText(left>0?"Please wait":"Disarm now");b.setEnabled(left==0);}
